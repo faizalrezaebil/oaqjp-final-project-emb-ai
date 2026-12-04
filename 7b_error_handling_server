@@ -1,40 +1,37 @@
 
-import requests
+from flask import Flask, render_template, request
+from EmotionDetection.emotion_detection import emotion_detector
 
-def emotion_detector(text_to_analyze):
-    url = 'https://sn-watson-emotion.labs.skills.network/v1/watson.runtime.nlp.v1/NlpService/EmotionPredict'
+app = Flask(__name__)
 
-    headers = {
-        "grpc-metadata-mm-model-id": "emotion_aggregated-workflow_lang_en_stock"
-    }
+@app.route("/")
+def home():
+    return render_template("index.html")
 
-    input_json = {
-        "raw_document": {
-            "text": text_to_analyze
-        }
-    }
+@app.route("/emotionDetector")
+def emotion_detector_route():
+    text_to_analyze = request.args.get("textToAnalyze")
 
-    response = requests.post(
-        url,
-        json=input_json,
-        headers=headers
+    # Handle blank input
+    if not text_to_analyze or not text_to_analyze.strip():
+        return "Invalid input! Please enter some text to analyze."
+
+    result = emotion_detector(text_to_analyze)
+
+    if result is None or result['dominant_emotion'] is None:
+        return "Unable to detect emotion. Please try again."
+
+    response = (
+        "For the given statement, the system response is "
+        f"'anger': {result['anger']}, "
+        f"'disgust': {result['disgust']}, "
+        f"'fear': {result['fear']}, "
+        f"'joy': {result['joy']}, "
+        f"'sadness': {result['sadness']}. "
+        f"The dominant emotion is {result['dominant_emotion']}."
     )
 
-    if response.status_code == 200:
-        result = response.json()
-        emotions = result['emotionPredictions'][0]['emotion']
-        dominant_emotion = max(emotions, key=emotions.get)
-        emotions['dominant_emotion'] = dominant_emotion
-        return emotions
+    return response
 
-    elif response.status_code == 400:
-        return {
-            'anger': None,
-            'disgust': None,
-            'fear': None,
-            'joy': None,
-            'sadness': None,
-            'dominant_emotion': None
-        }
-
-    return None
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)
